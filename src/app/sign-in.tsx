@@ -20,11 +20,13 @@ export default function SignInScreen() {
   const sheetColor = palette.dark ? palette.background : palette.surface;
   const sessionError = useSession((state) => state.error);
   const setSessionError = useSession((state) => state.setError);
-  const setPendingCenterCode = useSession((state) => state.setPendingCenterCode);
+  const setPendingCustomer = useSession((state) => state.setPendingCustomer);
+  const centerChoices = useSession((state) => state.centerChoices);
+  const chooseCenter = useSession((state) => state.chooseCenter);
+  const sessionSignOut = useSession((state) => state.signOut);
 
   const [mode, setMode] = useState<Mode>('customer');
   const [phone, setPhone] = useState('+90');
-  const [centerCode, setCenterCode] = useState('');
   const [code, setCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,7 +35,6 @@ export default function SignInScreen() {
   const [localError, setLocalError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const phoneRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const error = localError ?? sessionError;
 
@@ -68,7 +69,7 @@ export default function SignInScreen() {
       showError('E-posta ve şifre alanlarını doldurun.');
       return;
     }
-    setPendingCenterCode(undefined);
+    setPendingCustomer(false);
     void run(() => gateway.signInWithEmail(email.trim(), password));
   };
 
@@ -88,17 +89,13 @@ export default function SignInScreen() {
   const sendCode = () => {
     const gateway = gatewayOrError();
     if (!gateway) return;
-    if (centerCode.trim().length < 5) {
-      showError('Güzellik merkezinizin mobil erişim kodunu girin.');
-      return;
-    }
     const number = phone.trim();
     if (!number.startsWith('+') || number.length < 10) {
       showError('Telefonu ülke koduyla birlikte girin. Örnek: +905xxxxxxxxx');
       return;
     }
-    // Android may verify the SMS automatically; the session store links the centre code either way.
-    setPendingCenterCode(centerCode);
+    // Android may verify the SMS automatically; the session store links the customer card either way.
+    setPendingCustomer(true);
     void run(async () => {
       setConfirmation(await gateway.startPhoneSignIn(number));
     });
@@ -109,7 +106,7 @@ export default function SignInScreen() {
       showError('6 haneli SMS kodunu girin.');
       return;
     }
-    setPendingCenterCode(centerCode);
+    setPendingCustomer(true);
     void run(() => confirmation.confirm(code.trim()));
   };
 
@@ -128,6 +125,18 @@ export default function SignInScreen() {
   };
 
   const customer = mode === 'customer';
+  const choosing = customer && Boolean(centerChoices?.length);
+
+  const pickCenter = (tenantId: string) => {
+    setLocalError(undefined);
+    void chooseCenter(tenantId).catch(() => undefined);
+  };
+
+  const cancelChoice = () => {
+    setConfirmation(undefined);
+    setCode('');
+    void sessionSignOut().catch(() => undefined);
+  };
   const submit = customer ? (confirmation ? verifyCode : sendCode) : teamSignIn;
   const submitLabel = !customer ? 'Güvenli giriş yap' : confirmation ? 'Kodu doğrula' : 'SMS kodu gönder';
 
@@ -179,11 +188,19 @@ export default function SignInScreen() {
 
             <View style={{ gap: 4, marginTop: 24 }}>
               <Text style={[styles.title, { color: palette.text }]}>
-                {customer ? (confirmation ? 'Kodu doğrulayın' : 'Telefonla giriş') : 'Hesabınıza giriş yapın'}
+                {customer
+                  ? choosing
+                    ? 'Merkezinizi seçin'
+                    : confirmation
+                      ? 'Kodu doğrulayın'
+                      : 'Telefonla giriş'
+                  : 'Hesabınıza giriş yapın'}
               </Text>
               <Text style={[styles.subtitle, { color: palette.muted }]}>
                 {customer
-                  ? confirmation
+                  ? choosing
+                    ? 'Telefon numaranız birden fazla güzellik merkezinde kayıtlı.'
+                    : confirmation
                     ? 'Telefonunuza gelen 6 haneli kodu girin.'
                     : 'Merkezinizde kayıtlı telefon numaranızı kullanın.'
                   : 'Merkez yöneticinizin tanımladığı hesabı kullanın.'}
@@ -191,7 +208,30 @@ export default function SignInScreen() {
             </View>
 
             <View style={styles.form}>
-              {customer ? (
+              {choosing ? (
+                <View style={{ gap: 10 }} accessibilityRole="list">
+                  {centerChoices?.map((center) => (
+                    <Pressable
+                      key={center.tenantId}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${center.name} ile devam et`}
+                      onPress={() => pickCenter(center.tenantId)}
+                      style={({ pressed }) => [
+                        styles.centerRow,
+                        { borderColor: palette.border, backgroundColor: pressed ? palette.surfaceSoft : sheetColor },
+                      ]}
+                    >
+                      <View style={[styles.privacyIcon, { backgroundColor: palette.primarySoft }]}>
+                        <Icon name="storefront" size={16} color={palette.primary} />
+                      </View>
+                      <Text style={[styles.centerName, { color: palette.text }]} numberOfLines={2}>
+                        {center.name}
+                      </Text>
+                      <Icon name="arrow-forward" size={18} color={palette.muted} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : customer ? (
                 confirmation ? (
                   <TextField
                     label="SMS doğrulama kodu"
@@ -207,20 +247,7 @@ export default function SignInScreen() {
                     style={styles.codeInput}
                   />
                 ) : (
-                  <>
-                    <TextField
-                      label="Merkez kodu"
-                      icon="storefront"
-                      placeholder="BY-XXXXXX"
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      returnKeyType="next"
-                      value={centerCode}
-                      onChangeText={setCenterCode}
-                      onSubmitEditing={() => phoneRef.current?.focus()}
-                    />
-                    <TextField
-                      ref={phoneRef}
+                  <TextField
                       label="Telefon numarası"
                       icon="phone-iphone"
                       placeholder="+905xxxxxxxxx"
@@ -232,7 +259,6 @@ export default function SignInScreen() {
                       onChangeText={setPhone}
                       onSubmitEditing={busy ? undefined : submit}
                     />
-                  </>
                 )
               ) : (
                 <>
@@ -286,8 +312,12 @@ export default function SignInScreen() {
 
               {error ? <InlineError message={error} /> : null}
 
-              <Button label={submitLabel} icon="arrow-forward" busy={busy} onPress={submit} style={{ marginTop: 4 }} />
-              {customer && confirmation ? (
+              {choosing ? (
+                <Button label="Farklı numarayla giriş yap" variant="text" onPress={cancelChoice} />
+              ) : (
+                <Button label={submitLabel} icon="arrow-forward" busy={busy} onPress={submit} style={{ marginTop: 4 }} />
+              )}
+              {customer && confirmation && !choosing ? (
                 <Button label="Telefon numarasını değiştir" variant="text" disabled={busy} onPress={resetPhone} />
               ) : null}
             </View>
@@ -401,4 +431,15 @@ const styles = StyleSheet.create({
   },
   privacyIcon: { width: 32, height: 32, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   privacyText: { flex: 1, fontFamily: fonts.medium, fontSize: 12, lineHeight: 17 },
+  centerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+  },
+  centerName: { flex: 1, fontFamily: fonts.bold, fontSize: 15 },
 });

@@ -23,7 +23,7 @@ function fakeApi(profile: Partial<Awaited<ReturnType<BeautyApi['session']>>>): B
       displayName: '',
       ...profile,
     })),
-    connectCustomer: jest.fn(async () => undefined),
+    connectCustomer: jest.fn(async () => ({ status: 'connected' })),
   } as unknown as BeautyApi;
 }
 
@@ -43,13 +43,36 @@ describe('session store', () => {
     expect(api.connectCustomer).not.toHaveBeenCalled();
   });
 
-  it('links the pending centre code before reading the profile', async () => {
+  const phoneUser: AuthUser = { ...user, email: null, phoneNumber: '+905321234567' };
+
+  it('links a phone sign-in to its customer card before reading the profile', async () => {
     const api = fakeApi({ productRole: 'customer', assigned: true });
     const store = createSessionStore({ api: () => api, gateway: () => fakeGateway });
-    store.getState().setPendingCenterCode('BY-123456');
-    await store.getState().acceptUser(user);
-    expect(api.connectCustomer).toHaveBeenCalledWith('BY-123456');
-    expect(store.getState()).toMatchObject({ role: 'customer', pendingCenterCode: undefined });
+    store.getState().setPendingCustomer(true);
+    await store.getState().acceptUser(phoneUser);
+    expect(api.connectCustomer).toHaveBeenCalledWith();
+    expect(store.getState()).toMatchObject({ status: 'signedIn', role: 'customer', pendingCustomer: undefined });
+  });
+
+  it('lets the customer pick a centre when the phone is registered at several', async () => {
+    const api = fakeApi({ productRole: 'customer', assigned: true });
+    (api.connectCustomer as jest.Mock).mockResolvedValueOnce({
+      status: 'selectCenter',
+      centers: [
+        { tenantId: 't1', name: 'Işıltı' },
+        { tenantId: 't2', name: 'Lotus' },
+      ],
+    });
+    const store = createSessionStore({ api: () => api, gateway: () => fakeGateway });
+    store.getState().setPendingCustomer(true);
+    await store.getState().acceptUser(phoneUser);
+    expect(store.getState()).toMatchObject({ status: 'signedOut' });
+    expect(store.getState().centerChoices).toHaveLength(2);
+    expect(api.session).not.toHaveBeenCalled();
+
+    await store.getState().chooseCenter('t2');
+    expect(api.connectCustomer).toHaveBeenLastCalledWith('t2');
+    expect(store.getState()).toMatchObject({ status: 'signedIn', centerChoices: undefined });
   });
 
   it('rejects accounts that are not assigned to a centre and signs out of Firebase', async () => {

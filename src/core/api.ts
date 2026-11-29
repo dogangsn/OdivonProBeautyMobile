@@ -20,9 +20,15 @@ export class ApiError extends Error {
   }
 }
 
+/** A centre the verified phone is registered at, offered when there is more than one. */
+export type CenterChoice = { tenantId: string; name: string };
+
+export type ConnectResult = { status: 'connected' } | { status: 'selectCenter'; centers: CenterChoice[] };
+
 export interface BeautyApi {
   session(): Promise<BeautySessionProfile>;
-  connectCustomer(centerCode: string): Promise<void>;
+  /** Links the phone-verified user to their customer card; MainApi finds the centre by phone. */
+  connectCustomer(tenantId?: string): Promise<ConnectResult>;
   list(resource: string, query?: Record<string, string>): Promise<ApiRecord[]>;
   appointments(range?: { from?: Date; to?: Date }): Promise<AppointmentSummary[]>;
   dashboard(): Promise<DashboardSummary>;
@@ -101,8 +107,16 @@ export function createBeautyApi(options: BeautyApiOptions): BeautyApi {
       return parseSessionProfile(data);
     },
 
-    async connectCustomer(centerCode) {
-      await post('mobile/connect', { centerCode: centerCode.trim().toUpperCase() });
+    async connectCustomer(tenantId) {
+      const data = await post('mobile/connect', tenantId ? { tenantId } : {});
+      if (isRecord(data) && data.status === 'selectCenter' && Array.isArray(data.centers)) {
+        const centers = data.centers
+          .filter(isRecord)
+          .map((center) => ({ tenantId: String(center.tenantId ?? ''), name: String(center.name ?? '') }))
+          .filter((center) => center.tenantId);
+        if (centers.length > 0) return { status: 'selectCenter', centers };
+      }
+      return { status: 'connected' };
     },
 
     async list(resource, query) {

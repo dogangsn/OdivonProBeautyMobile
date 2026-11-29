@@ -30,11 +30,24 @@ describe('MainApi client', () => {
     expect((calls[0].init.headers as Record<string, string>).authorization).toBe('Bearer token-1');
   });
 
-  it('uppercases the centre code when connecting a customer', async () => {
-    const { api, calls } = setup([{ body: { data: {} } }]);
-    await api.connectCustomer('  by-abc123 ');
+  it('connects a customer by phone without a centre code', async () => {
+    const { api, calls } = setup([{ body: { data: { status: 'connected', tenantId: 't1' } } }]);
+    await expect(api.connectCustomer()).resolves.toEqual({ status: 'connected' });
     expect(calls[0].url).toBe(`${BASE}/mobile/connect`);
-    expect(JSON.parse(calls[0].init.body as string)).toEqual({ centerCode: 'BY-ABC123' });
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({});
+  });
+
+  it('returns the centres to choose from and sends the chosen tenant', async () => {
+    const { api, calls } = setup([
+      { body: { data: { status: 'selectCenter', centers: [{ tenantId: 't1', name: 'Işıltı' }, 'junk'] } } },
+      { body: { data: { status: 'connected' } } },
+    ]);
+    await expect(api.connectCustomer()).resolves.toEqual({
+      status: 'selectCenter',
+      centers: [{ tenantId: 't1', name: 'Işıltı' }],
+    });
+    await api.connectCustomer('t1');
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ tenantId: 't1' });
   });
 
   it('lists records with a limit and range query', async () => {
@@ -62,7 +75,7 @@ describe('MainApi client', () => {
         body: { success: false, error: { code: 'VALIDATION_ERROR', message: 'Guzellik merkezi kodu bulunamadi.' } },
       },
     ]);
-    await expect(api.connectCustomer('BY-X')).rejects.toThrow('Guzellik merkezi kodu bulunamadi.');
+    await expect(api.connectCustomer()).rejects.toThrow('Guzellik merkezi kodu bulunamadi.');
   });
 
   it('falls back to a status message for non-JSON errors', async () => {
