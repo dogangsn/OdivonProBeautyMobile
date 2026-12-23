@@ -39,7 +39,8 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
       style={[
         {
           backgroundColor: palette.surface,
-          borderColor: palette.border,
+          // Light cards float on a soft shadow; dark cards need a faint edge to separate from the canvas.
+          borderColor: palette.dark ? palette.border : 'rgba(16,24,40,0.04)',
           borderWidth: StyleSheet.hairlineWidth * 2,
           borderRadius: radius.lg,
         },
@@ -62,18 +63,18 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Filled buttons use the web's indigo → purple gradient; others are flat. */
+/** Filled buttons use the brand violet gradient; others are flat. */
 export function Button({ label, onPress, icon, variant = 'filled', busy, disabled, style }: ButtonProps) {
   const palette = usePalette();
   const inactive = disabled || busy;
   const foreground =
-    variant === 'filled' ? palette.onPrimary : variant === 'light' ? '#4F46E5' : variant === 'outlined' ? palette.text : palette.primary;
+    variant === 'filled' ? palette.onPrimary : variant === 'light' ? '#101828' : variant === 'outlined' ? palette.text : palette.primary;
   const content = (
     <>
       {busy ? (
         <ActivityIndicator size="small" color={foreground} />
       ) : icon ? (
-        <Icon name={icon} size={19} color={variant === 'outlined' ? palette.primary : foreground} />
+        <Icon name={icon} size={19} color={variant === 'outlined' || variant === 'light' ? palette.primary : foreground} />
       ) : null}
       <Text style={[styles.buttonLabel, { color: foreground }]}>{label}</Text>
     </>
@@ -85,7 +86,7 @@ export function Button({ label, onPress, icon, variant = 'filled', busy, disable
       disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [
-        { borderRadius: radius.md, opacity: inactive ? 0.55 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+        { borderRadius: radius.pill, opacity: inactive ? 0.55 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
         variant === 'filled' && !palette.dark ? styles.filledShadow : null,
         style,
       ]}
@@ -136,7 +137,7 @@ export function IconButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.iconButton,
-        tinted ? { backgroundColor: palette.primarySoft, borderRadius: radius.md } : null,
+        tinted ? { backgroundColor: palette.primarySoft, borderRadius: radius.pill, padding: 10 } : null,
         { opacity: pressed ? 0.6 : 1 },
       ]}
     >
@@ -220,7 +221,13 @@ export function SearchBar({
 }) {
   const palette = usePalette();
   return (
-    <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+    <View
+      style={[
+        styles.search,
+        { backgroundColor: palette.surface, borderColor: palette.dark ? palette.border : 'rgba(16,24,40,0.04)' },
+        cardShadow(palette),
+      ]}
+    >
       <Icon name="search" size={20} color={palette.muted} />
       <TextInput
         accessibilityLabel="Ara"
@@ -237,7 +244,7 @@ export function SearchBar({
   );
 }
 
-/** Segmented filter chips (Bugün / Yaklaşan / Tümü). */
+/** Pill filter chips (Bugün / Yaklaşan / Tümü); the active one is filled with brand ink. */
 export function FilterChips<T extends string>({
   value,
   options,
@@ -261,15 +268,22 @@ export function FilterChips<T extends string>({
             style={[
               styles.filterChip,
               {
-                backgroundColor: active ? palette.primaryStrong : palette.surface,
-                borderColor: active ? palette.primaryStrong : palette.border,
+                backgroundColor: active ? (palette.dark ? palette.primaryStrong : palette.ink) : palette.surface,
+                borderColor: active ? 'transparent' : palette.border,
               },
             ]}
           >
-            <Text style={[styles.filterLabel, { color: active ? '#FFFFFF' : palette.text }]}>
-              {option.label}
-              {option.count !== undefined ? ` · ${option.count}` : ''}
-            </Text>
+            <Text style={[styles.filterLabel, { color: active ? '#FFFFFF' : palette.text }]}>{option.label}</Text>
+            {option.count !== undefined ? (
+              <View
+                style={[
+                  styles.filterCount,
+                  { backgroundColor: active ? 'rgba(255,255,255,0.18)' : palette.surfaceSoft },
+                ]}
+              >
+                <Text style={[styles.filterCountText, { color: active ? '#FFFFFF' : palette.muted }]}>{option.count}</Text>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
@@ -411,12 +425,12 @@ export function MetricCard({
   return (
     <Card style={styles.metric}>
       <View style={styles.metricHead}>
-        <Text style={[type.overline, { color: palette.muted, flex: 1 }]} numberOfLines={1}>
+        <View style={[styles.metricIcon, { backgroundColor: colors.bg }]}>
+          <Icon name={icon} size={20} color={colors.fg} />
+        </View>
+        <Text style={[type.caption, { color: palette.muted, flex: 1 }]} numberOfLines={1}>
           {label}
         </Text>
-        <View style={[styles.metricIcon, { backgroundColor: colors.bg }]}>
-          <Icon name={icon} size={19} color={colors.fg} />
-        </View>
       </View>
       <View>
         <Text
@@ -426,7 +440,11 @@ export function MetricCard({
         >
           {value}
         </Text>
-        {hint ? <Text style={[type.caption, { color: colors.fg, marginTop: 4 }]}>{hint}</Text> : null}
+        {hint ? (
+          <Text style={[type.caption, { color: palette.muted, marginTop: 4, fontSize: 11 }]} numberOfLines={1}>
+            {hint}
+          </Text>
+        ) : null}
       </View>
     </Card>
   );
@@ -511,6 +529,58 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   );
 }
 
+/** Grouped settings-style list: one card, rows separated by inset dividers. */
+export function ListGroup({ children }: { children: ReactNode }) {
+  return <Card style={{ overflow: 'hidden', paddingVertical: 4 }}>{children}</Card>;
+}
+
+export function ListRow({
+  icon,
+  title,
+  detail,
+  tone = 'indigo',
+  first,
+  onPress,
+  trailing,
+}: {
+  icon: IconName;
+  title: string;
+  detail?: string;
+  tone?: Tone;
+  first?: boolean;
+  onPress?: () => void;
+  trailing?: ReactNode;
+}) {
+  const palette = usePalette();
+  const colors = useTones()[tone];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !onPress }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.listRow, { backgroundColor: pressed ? palette.surfaceSoft : 'transparent' }]}
+    >
+      <View style={[styles.listIcon, { backgroundColor: colors.bg }]}>
+        <Icon name={icon} size={20} color={colors.fg} />
+      </View>
+      <View style={[styles.listBody, first ? null : { borderTopColor: palette.divider, borderTopWidth: 1 }]}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[type.bodyStrong, { color: palette.text }]} numberOfLines={1}>
+            {title}
+          </Text>
+          {detail ? (
+            <Text style={[type.caption, { color: palette.muted }]} numberOfLines={2}>
+              {detail}
+            </Text>
+          ) : null}
+        </View>
+        {trailing ?? <Icon name="chevron-right" color={palette.muted} />}
+      </View>
+    </Pressable>
+  );
+}
+
 /** Label / value row used in detail sheets. */
 export function DetailRow({ label, value }: { label: string; value: string }) {
   const palette = usePalette();
@@ -528,14 +598,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderRadius: radius.md,
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    borderRadius: radius.pill,
   },
   filledShadow: {
-    shadowColor: '#6366F1',
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
+    shadowColor: '#6E56F7',
+    shadowOpacity: 0.32,
+    shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
@@ -551,14 +621,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: radius.md,
-    paddingLeft: 14,
-    paddingRight: 4,
-    minHeight: 48,
+    borderRadius: radius.pill,
+    paddingLeft: 16,
+    paddingRight: 6,
+    minHeight: 50,
   },
   searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 14, paddingVertical: 10 },
-  filterChip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingLeft: 16,
+    paddingRight: 8,
+    paddingVertical: 7,
+    minHeight: 38,
+  },
   filterLabel: { fontFamily: fonts.bold, fontSize: 13 },
+  filterCount: { minWidth: 22, paddingHorizontal: 6, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  filterCountText: { fontFamily: fonts.bold, fontSize: 11 },
   backdrop: { flex: 1 },
   sheet: {
     maxHeight: '80%',
@@ -596,13 +678,16 @@ const styles = StyleSheet.create({
   },
   dot: { width: 6, height: 6, borderRadius: 3 },
   chipText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3 },
-  metric: { flex: 1, minHeight: 124, padding: 16, justifyContent: 'space-between', gap: 14 },
-  metricHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  metricIcon: { width: 38, height: 38, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  metric: { flex: 1, minHeight: 128, padding: 16, justifyContent: 'space-between', gap: 14 },
+  metricHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  metricIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   inlineError: { flexDirection: 'row', gap: 9, padding: 12, borderRadius: radius.md, borderWidth: 1 },
   errorCard: { padding: 20, alignItems: 'center', gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyIcon: { width: 68, height: 68, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: { width: 76, height: 76, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 16 },
+  listIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  listBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 16, paddingRight: 14 },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
 });

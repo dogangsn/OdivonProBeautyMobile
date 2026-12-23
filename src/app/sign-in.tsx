@@ -10,7 +10,7 @@ import { KeyboardScroll } from '@/components/KeyboardScroll';
 import { Button, IconButton, InlineError, TextField } from '@/components/ui';
 import { authErrorMessage, getAuthGateway, type PhoneConfirmation } from '@/core/auth';
 import { useSession } from '@/core/session';
-import { fonts, radius, usePalette } from '@/theme';
+import { fonts, gradients, radius, usePalette } from '@/theme';
 
 type Mode = 'customer' | 'team';
 
@@ -136,13 +136,13 @@ export default function SignInScreen() {
       <StatusBar style="light" />
       <KeyboardScroll contentContainerStyle={{ flexGrow: 1 }} bounces={false} showsVerticalScrollIndicator={false}>
         <LinearGradient
-          colors={['#1E1B4B', '#4338CA', '#7C3AED']}
+          colors={gradients.hero}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.hero, { paddingTop: insets.top + 20 }]}
         >
-          <View style={[styles.glow, { top: -70, right: -60, width: 220, height: 220, backgroundColor: '#F0ABFC33' }]} />
-          <View style={[styles.glow, { bottom: -40, left: -70, width: 200, height: 200, backgroundColor: '#818CF840' }]} />
+          <View style={[styles.glow, { top: -70, right: -60, width: 220, height: 220, backgroundColor: 'rgba(145,122,255,0.30)' }]} />
+          <View style={[styles.glow, { bottom: -40, left: -70, width: 200, height: 200, backgroundColor: 'rgba(110,86,247,0.22)' }]} />
           <View style={styles.inner}>
             <View style={styles.brand}>
               <View style={styles.logoTile}>
@@ -352,12 +352,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    overflow: 'hidden',
+    backgroundColor: '#101828',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    borderColor: 'rgba(145,122,255,0.35)',
   },
   brandName: { color: '#FFFFFF', fontFamily: fonts.extrabold, fontSize: 17, letterSpacing: -0.2 },
-  brandTag: { color: '#C7D2FE', fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.8 },
+  brandTag: { color: '#B9ABFF', fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.8 },
   headline: { color: '#FFFFFF', fontSize: 34, fontFamily: fonts.extrabold, lineHeight: 39, letterSpacing: -1.2, marginTop: 36 },
   lead: { color: 'rgba(255,255,255,0.75)', fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, marginTop: 10, maxWidth: 320 },
   sheet: {

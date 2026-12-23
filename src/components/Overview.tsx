@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatCurrency, type BeautyRole } from '@/core/models';
 import { useDashboard } from '@/core/queries';
 import { sessionRoleLabel, useSession } from '@/core/session';
-import { fonts, gradients, radius, type, usePalette } from '@/theme';
+import { brand, fonts, gradients, radius, type, usePalette, useTones, type Tone } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
 import { PageHeader } from './PageHeader';
@@ -89,42 +89,48 @@ function greeting(name?: string) {
 
 function QuickActions({ customer }: { customer: boolean }) {
   const palette = usePalette();
-  const actions: { icon: IconName; title: string; onPress: () => void }[] = customer
+  const tones = useTones();
+  const actions: { icon: IconName; title: string; detail: string; tone: Tone; onPress: () => void }[] = customer
     ? [
-        { icon: 'event', title: 'Randevularım', onPress: () => router.navigate('/appointments') },
-        { icon: 'card-membership', title: 'Paketlerim', onPress: () => router.navigate('/packages') },
+        { icon: 'event', title: 'Randevularım', detail: 'Yaklaşan bakımlar', tone: 'indigo', onPress: () => router.navigate('/appointments') },
+        { icon: 'card-membership', title: 'Paketlerim', detail: 'Kalan seanslar', tone: 'emerald', onPress: () => router.navigate('/packages') },
       ]
     : [
-        { icon: 'today', title: 'Bugünün akışı', onPress: () => router.navigate('/appointments') },
-        { icon: 'payments', title: 'Finans', onPress: () => router.navigate('/finance') },
-        { icon: 'apps', title: 'Yönetim', onPress: () => router.navigate('/management') },
+        { icon: 'today', title: 'Bugünün akışı', detail: 'Check-in ve seans', tone: 'indigo', onPress: () => router.navigate('/appointments') },
+        { icon: 'payments', title: 'Finans', detail: 'Kasa ve tahsilat', tone: 'emerald', onPress: () => router.navigate('/finance') },
+        { icon: 'apps', title: 'Yönetim', detail: 'Ekip, stok, hizmet', tone: 'amber', onPress: () => router.navigate('/management') },
+        { icon: 'add-circle-outline', title: 'Yeni randevu', detail: 'Hızlı kayıt', tone: 'purple', onPress: () => router.push('/booking') },
       ];
   return (
     <View style={{ gap: 12 }}>
       <SectionTitle>Hızlı erişim</SectionTitle>
-      <Card style={{ overflow: 'hidden' }}>
-        {actions.map((action, index) => (
+      <View style={styles.grid}>
+        {actions.map((action) => (
           <Pressable
             key={action.title}
             accessibilityRole="button"
+            accessibilityLabel={action.title}
             onPress={action.onPress}
-            style={({ pressed }) => [
-              styles.action,
-              {
-                borderTopWidth: index === 0 ? 0 : 1,
-                borderTopColor: palette.divider,
-                backgroundColor: pressed ? palette.surfaceSoft : 'transparent',
-              },
-            ]}
+            style={styles.gridCell}
           >
-            <View style={[styles.actionIcon, { backgroundColor: palette.primarySoft }]}>
-              <Icon name={action.icon} size={20} color={palette.primary} />
-            </View>
-            <Text style={[type.bodyStrong, { color: palette.text, flex: 1 }]}>{action.title}</Text>
-            <Icon name="chevron-right" color={palette.muted} />
+            {({ pressed }) => (
+              <Card style={[styles.action, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+                <View style={[styles.actionIcon, { backgroundColor: tones[action.tone].bg }]}>
+                  <Icon name={action.icon} size={22} color={tones[action.tone].fg} />
+                </View>
+                <View style={{ gap: 2 }}>
+                  <Text style={[type.bodyStrong, { color: palette.text }]} numberOfLines={1}>
+                    {action.title}
+                  </Text>
+                  <Text style={[type.caption, { color: palette.muted }]} numberOfLines={1}>
+                    {action.detail}
+                  </Text>
+                </View>
+              </Card>
+            )}
           </Pressable>
         ))}
-      </Card>
+      </View>
     </View>
   );
 }
@@ -133,8 +139,11 @@ function HeroPanel({ role, centerCode }: { role: BeautyRole; centerCode?: string
   const customer = role === 'customer';
   return (
     <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+      {/* Soft violet glow and a large outlined "O" echo the logo without competing with the text. */}
+      <View pointerEvents="none" style={styles.glow} />
+      <View pointerEvents="none" style={styles.ring} />
       <View style={styles.heroBadge}>
-        <Icon name="auto-awesome" size={16} color="#FFFFFF" />
+        <Icon name="auto-awesome" size={14} color={brand.violet} />
         <Text style={styles.heroBadgeText}>{customer ? 'Bakım planı' : 'Operasyon merkezi'}</Text>
       </View>
       <Text style={styles.heroTitle}>{customer ? 'Bakım yolculuğunuzu planlayın' : 'Merkeziniz bugüne hazır'}</Text>
@@ -145,8 +154,9 @@ function HeroPanel({ role, centerCode }: { role: BeautyRole; centerCode?: string
       </Text>
       {!customer && centerCode ? (
         <View accessible accessibilityLabel={`Müşteri mobil erişim kodu ${centerCode}`} style={styles.codeBadge}>
-          <Icon name="key" size={16} color="#FFFFFF" />
-          <Text style={styles.codeText}>Müşteri mobil kodu: {centerCode}</Text>
+          <Icon name="key" size={16} color={brand.violet} />
+          <Text style={styles.codeLabel}>Müşteri kodu</Text>
+          <Text style={styles.codeText}>{centerCode}</Text>
         </View>
       ) : null}
       <Button
@@ -154,7 +164,7 @@ function HeroPanel({ role, centerCode }: { role: BeautyRole; centerCode?: string
         icon="add"
         variant="light"
         onPress={() => router.push('/booking')}
-        style={{ alignSelf: 'flex-start', marginTop: 8 }}
+        style={{ alignSelf: 'flex-start', marginTop: 10 }}
       />
     </LinearGradient>
   );
@@ -163,7 +173,26 @@ function HeroPanel({ role, centerCode }: { role: BeautyRole; centerCode?: string
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingBottom: 32, gap: 22 },
   row: { flexDirection: 'row', gap: 12 },
-  hero: { borderRadius: radius.xxl, padding: 22, gap: 8 },
+  hero: { borderRadius: radius.xxl, padding: 22, gap: 8, overflow: 'hidden' },
+  glow: {
+    position: 'absolute',
+    top: -90,
+    right: -70,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: 'rgba(145,122,255,0.35)',
+  },
+  ring: {
+    position: 'absolute',
+    bottom: -60,
+    right: -30,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    borderWidth: 34,
+    borderColor: 'rgba(145,122,255,0.16)',
+  },
   heroBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -172,11 +201,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(145,122,255,0.18)',
   },
-  heroBadgeText: { color: '#FFFFFF', fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' },
-  heroTitle: { color: '#FFFFFF', fontFamily: fonts.extrabold, fontSize: 24, letterSpacing: -0.4, marginTop: 6 },
-  heroText: { color: 'rgba(255,255,255,0.85)', fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
+  heroBadgeText: { color: '#D9D1FF', fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' },
+  heroTitle: { color: '#FFFFFF', fontFamily: fonts.extrabold, fontSize: 26, lineHeight: 31, letterSpacing: -0.7, marginTop: 8, maxWidth: 300 },
+  heroText: { color: 'rgba(255,255,255,0.72)', fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, maxWidth: 300 },
   codeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -185,12 +214,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginTop: 4,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    borderColor: 'rgba(255,255,255,0.14)',
   },
-  codeText: { color: '#FFFFFF', fontFamily: fonts.bold, fontSize: 13 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  actionIcon: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  codeLabel: { color: 'rgba(255,255,255,0.65)', fontFamily: fonts.semibold, fontSize: 12 },
+  codeText: { color: '#FFFFFF', fontFamily: fonts.extrabold, fontSize: 13, letterSpacing: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  gridCell: { width: '47%', flexGrow: 1 },
+  action: { padding: 16, gap: 14, minHeight: 118, justifyContent: 'space-between' },
+  actionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

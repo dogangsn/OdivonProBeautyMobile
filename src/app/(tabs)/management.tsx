@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { PageHeader } from '@/components/PageHeader';
 import { Card } from '@/components/ui';
 import { managementResources } from '@/core/management';
-import { radius, type, usePalette, useTones } from '@/theme';
+import { type, usePalette, useTones } from '@/theme';
 
 export default function ManagementTab() {
   const palette = usePalette();
@@ -25,7 +25,7 @@ export default function ManagementTab() {
               onPress={() => router.push({ pathname: '/records/[resource]', params: { resource: item.resource } })}
             >
               {({ pressed }) => (
-                <Card style={[styles.card, { opacity: pressed ? 0.85 : 1 }]}>
+                <Card style={[styles.card, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
                   <View style={[styles.icon, { backgroundColor: tones[item.tone].bg }]}>
                     <Icon name={item.icon} size={22} color={tones[item.tone].fg} />
                   </View>
@@ -46,6 +46,6 @@ export default function ManagementTab() {
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, paddingBottom: 30, gap: 12 },
   cell: { width: '47%', flexGrow: 1 },
-  card: { minHeight: 132, padding: 16, justifyContent: 'space-between' },
-  icon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  card: { minHeight: 136, padding: 16, justifyContent: 'space-between' },
+  icon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
 });

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/api';
 import type { AppointmentSummary } from '@/core/models';
 import { useAppointments, useCheckIn } from '@/core/queries';
-import { fonts, radius, type, usePalette, useTones } from '@/theme';
+import { fonts, radius, statusTones, type, usePalette, useTones } from '@/theme';
 
 import { Icon } from './Icon';
 import { PageHeader } from './PageHeader';
@@ -149,8 +149,9 @@ function AppointmentCard({ item, customerMode }: { item: AppointmentSummary; cus
 
   return (
     <Card style={styles.card}>
-      <View style={[styles.timeBox, { backgroundColor: palette.primarySoft }]}>
-        <Text style={{ color: palette.primary, fontFamily: fonts.extrabold, fontSize: 16 }}>
+      <View style={[styles.accent, { backgroundColor: tones[statusTones[item.status] ?? 'amber'].fg }]} />
+      <View style={[styles.timeBox, { backgroundColor: palette.surfaceSoft }]}>
+        <Text style={{ color: palette.text, fontFamily: fonts.extrabold, fontSize: 16, letterSpacing: -0.3 }}>
           {start ? timeFormat.format(start) : '--:--'}
         </Text>
         {item.endAt ? (
@@ -170,7 +171,7 @@ function AppointmentCard({ item, customerMode }: { item: AppointmentSummary; cus
             {!customerMode && item.staffName ? ` · ${item.staffName}` : ''}
           </Text>
         </View>
-        <View style={[styles.metaRow, { marginTop: 6, justifyContent: 'space-between' }]}>
+        <View style={[styles.metaRow, { marginTop: 6, justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 8 }]}>
           <StatusChip status={item.status} />
           {action ? (
             <Pressable
@@ -196,17 +197,18 @@ function AppointmentCard({ item, customerMode }: { item: AppointmentSummary; cus
 const styles = StyleSheet.create({
   toolbar: { paddingHorizontal: 20, gap: 12, paddingBottom: 8 },
   list: { paddingHorizontal: 20, paddingBottom: 28 },
-  sectionHeader: { marginTop: 16, marginBottom: 10 },
-  card: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 14 },
-  timeBox: { width: 62, paddingVertical: 10, borderRadius: radius.md, alignItems: 'center' },
+  sectionHeader: { marginTop: 18, marginBottom: 10, marginLeft: 4 },
+  card: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 14, paddingLeft: 18, overflow: 'hidden' },
+  accent: { position: 'absolute', left: 0, top: 16, bottom: 16, width: 4, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
+  timeBox: { width: 64, paddingVertical: 12, borderRadius: radius.md, alignItems: 'center' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   action: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
     paddingVertical: 6,
   },
 });

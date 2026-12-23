@@ -4,7 +4,7 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { formatCurrency, statusLabels, type ApiRecord } from '@/core/models';
 import { useRecords } from '@/core/queries';
-import { radius, statusTones, type, usePalette } from '@/theme';
+import { statusTones, type, usePalette } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
 import { PageHeader } from './PageHeader';
@@ -105,7 +105,7 @@ export function RecordList({
 
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: palette.background }}>
-      <PageHeader title={title} subtitle={query.data ? `${total} kayıt · canlı veri` : 'MainApi ile canlı veri'} />
+      <PageHeader title={title} subtitle={query.data ? `${total} kayıt · canlı veri` : 'Canlı veri'} />
       <View style={styles.toolbar}>
         <SearchBar value={search} onChangeText={setSearch} />
       </View>
@@ -187,5 +187,5 @@ const styles = StyleSheet.create({
   toolbar: { paddingHorizontal: 20, paddingBottom: 12 },
   list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 28 },
   tile: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, paddingVertical: 14 },
-  avatar: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
 });

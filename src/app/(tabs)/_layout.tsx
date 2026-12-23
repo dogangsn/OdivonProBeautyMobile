@@ -1,9 +1,10 @@
-import { Tabs } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 
 import { Icon } from '@/components/Icon';
+import { TabBar } from '@/components/TabBar';
 import { ALL_TAB_ROUTES, tabsByRole } from '@/core/navigation';
 import { useSession } from '@/core/session';
-import { fonts, usePalette } from '@/theme';
+import { usePalette } from '@/theme';
 
 export default function TabsLayout() {
   const role = useSession((state) => state.role) ?? 'customer';
@@ -14,12 +15,9 @@ export default function TabsLayout() {
   return (
     <Tabs
       key={role}
+      tabBar={(props) => <TabBar {...props} items={visible} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: palette.primary,
-        tabBarInactiveTintColor: palette.muted,
-        tabBarStyle: { backgroundColor: palette.tabBar, borderTopColor: palette.border },
-        tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.bold },
         sceneStyle: { backgroundColor: palette.background },
       }}
     >
