@@ -149,7 +149,7 @@ export default function SignInScreen() {
                 <BrandLogo size={34} />
               </View>
               <View>
-                <Text style={styles.brandName}>OdivonPro</Text>
+                <Text style={styles.brandName}>ProBeauty</Text>
                 <Text style={styles.brandTag}>BEAUTY CENTER</Text>
               </View>
             </View>

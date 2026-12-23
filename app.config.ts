@@ -23,7 +23,7 @@ const firebasePlugins: ExpoConfig['plugins'] = firebaseEnabled
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Odivon Beauty',
+  name: 'ProBeauty',
   slug: 'odivonpro-beauty',
   scheme: 'odivonbeauty',
   version: '1.0.0',
@@ -38,7 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.odivonpro.beauty',
     adaptiveIcon: {
-      backgroundColor: '#17112E',
+      backgroundColor: '#101828',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -53,7 +53,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-router',
     [
       'expo-splash-screen',
-      { image: './assets/splash-icon.png', imageWidth: 200, resizeMode: 'contain', backgroundColor: '#17112E' },
+      { image: './assets/splash-icon.png', imageWidth: 200, resizeMode: 'contain', backgroundColor: '#101828' },
     ],
     '@react-native-community/datetimepicker',
     [

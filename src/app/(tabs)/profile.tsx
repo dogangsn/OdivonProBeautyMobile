@@ -17,7 +17,7 @@ const tiles: { icon: IconName; title: string }[] = [
 export default function ProfileTab() {
   const palette = usePalette();
   const session = useSession();
-  const name = session.displayName ?? 'Odivon kullanıcısı';
+  const name = session.displayName ?? 'ProBeauty kullanıcısı';
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: palette.background }}>
       <ScrollView>
