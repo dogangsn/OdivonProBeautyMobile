@@ -23,11 +23,15 @@ function fakeApi(profile: Partial<Awaited<ReturnType<BeautyApi['session']>>>): B
       displayName: '',
       ...profile,
     })),
-    connectCustomer: jest.fn(async () => undefined),
+    connectCustomer: jest.fn(async () => ({ status: 'connected' })),
+    phoneLogin: jest.fn(async () => ({ status: 'connected', customToken: 'custom-1' })),
   } as unknown as BeautyApi;
 }
 
-const fakeGateway = { signOut: jest.fn(async () => undefined) } as unknown as AuthGateway;
+const fakeGateway = {
+  signOut: jest.fn(async () => undefined),
+  signInWithCustomToken: jest.fn(async () => undefined),
+} as unknown as AuthGateway;
 
 describe('session store', () => {
   it('resolves the shell role from the server profile', async () => {
@@ -43,13 +47,40 @@ describe('session store', () => {
     expect(api.connectCustomer).not.toHaveBeenCalled();
   });
 
-  it('links the pending centre code before reading the profile', async () => {
+  it('signs a customer in by phone alone with the custom token from MainApi', async () => {
     const api = fakeApi({ productRole: 'customer', assigned: true });
     const store = createSessionStore({ api: () => api, gateway: () => fakeGateway });
-    store.getState().setPendingCenterCode('BY-123456');
-    await store.getState().acceptUser(user);
-    expect(api.connectCustomer).toHaveBeenCalledWith('BY-123456');
-    expect(store.getState()).toMatchObject({ role: 'customer', pendingCenterCode: undefined });
+    await store.getState().phoneSignIn('+905321234567');
+    expect(api.phoneLogin).toHaveBeenCalledWith('+905321234567', undefined);
+    expect(fakeGateway.signInWithCustomToken).toHaveBeenCalledWith('custom-1');
+  });
+
+  it('lets the customer pick a centre when the phone is registered at several', async () => {
+    const api = fakeApi({ productRole: 'customer', assigned: true });
+    (api.phoneLogin as jest.Mock).mockResolvedValueOnce({
+      status: 'selectCenter',
+      centers: [
+        { tenantId: 't1', name: 'Işıltı' },
+        { tenantId: 't2', name: 'Lotus' },
+      ],
+    });
+    const store = createSessionStore({ api: () => api, gateway: () => fakeGateway });
+    await store.getState().phoneSignIn('+905321234567');
+    expect(store.getState()).toMatchObject({ status: 'signedOut' });
+    expect(store.getState().centerChoices).toHaveLength(2);
+
+    await store.getState().chooseCenter('t2');
+    expect(api.phoneLogin).toHaveBeenLastCalledWith('+905321234567', 't2');
+    expect(fakeGateway.signInWithCustomToken).toHaveBeenLastCalledWith('custom-1');
+    expect(store.getState().centerChoices).toBeUndefined();
+  });
+
+  it('shows the MainApi error when the phone is not registered', async () => {
+    const api = fakeApi({});
+    (api.phoneLogin as jest.Mock).mockRejectedValueOnce(new Error('Bu telefon numarasina kayitli bir musteri karti bulunamadi.'));
+    const store = createSessionStore({ api: () => api, gateway: () => fakeGateway });
+    await expect(store.getState().phoneSignIn('+905000000000')).rejects.toThrow();
+    expect(store.getState().error).toContain('musteri karti bulunamadi');
   });
 
   it('rejects accounts that are not assigned to a centre and signs out of Firebase', async () => {

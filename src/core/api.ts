@@ -20,9 +20,20 @@ export class ApiError extends Error {
   }
 }
 
+/** A centre the verified phone is registered at, offered when there is more than one. */
+export type CenterChoice = { tenantId: string; name: string };
+
+export type ConnectResult = { status: 'connected' } | { status: 'selectCenter'; centers: CenterChoice[] };
+
+/** Phone-only sign-in: a Firebase custom token, or the centres to pick from. */
+export type PhoneLoginResult = { status: 'connected'; customToken: string } | { status: 'selectCenter'; centers: CenterChoice[] };
+
 export interface BeautyApi {
   session(): Promise<BeautySessionProfile>;
-  connectCustomer(centerCode: string): Promise<void>;
+  /** Public: signs a customer in by phone number alone (temporary, no SMS step). */
+  phoneLogin(phone: string, tenantId?: string): Promise<PhoneLoginResult>;
+  /** Links the phone-verified user to their customer card; MainApi finds the centre by phone. */
+  connectCustomer(tenantId?: string): Promise<ConnectResult>;
   list(resource: string, query?: Record<string, string>): Promise<ApiRecord[]>;
   appointments(range?: { from?: Date; to?: Date }): Promise<AppointmentSummary[]>;
   dashboard(): Promise<DashboardSummary>;
@@ -85,6 +96,14 @@ export function createBeautyApi(options: BeautyApiOptions): BeautyApi {
     return decode(response);
   }
 
+  const parseCenters = (value: unknown): CenterChoice[] =>
+    Array.isArray(value)
+      ? value
+          .filter(isRecord)
+          .map((center) => ({ tenantId: String(center.tenantId ?? ''), name: String(center.name ?? '') }))
+          .filter((center) => center.tenantId)
+      : [];
+
   async function post(path: string, values: JsonRecord): Promise<unknown> {
     const response = await doFetch(`${baseUrl}/${path}`, {
       method: 'POST',
@@ -95,14 +114,36 @@ export function createBeautyApi(options: BeautyApiOptions): BeautyApi {
   }
 
   const api: BeautyApi = {
+    async phoneLogin(phone, tenantId) {
+      const response = await doFetch(`${baseUrl}/mobile/phone-login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(tenantId ? { phone, tenantId } : { phone }),
+      });
+      const data = await decode(response);
+      if (isRecord(data) && data.status === 'selectCenter') {
+        const centers = parseCenters(data.centers);
+        if (centers.length > 0) return { status: 'selectCenter', centers };
+      }
+      if (isRecord(data) && typeof data.customToken === 'string' && data.customToken) {
+        return { status: 'connected', customToken: data.customToken };
+      }
+      throw new ApiError('Geçersiz giriş yanıtı.');
+    },
+
     async session() {
       const data = await get('me');
       if (!isRecord(data)) throw new ApiError('Geçersiz oturum yanıtı.');
       return parseSessionProfile(data);
     },
 
-    async connectCustomer(centerCode) {
-      await post('mobile/connect', { centerCode: centerCode.trim().toUpperCase() });
+    async connectCustomer(tenantId) {
+      const data = await post('mobile/connect', tenantId ? { tenantId } : {});
+      if (isRecord(data) && data.status === 'selectCenter') {
+        const centers = parseCenters(data.centers);
+        if (centers.length > 0) return { status: 'selectCenter', centers };
+      }
+      return { status: 'connected' };
     },
 
     async list(resource, query) {

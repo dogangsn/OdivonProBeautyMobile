@@ -7,7 +7,7 @@ describe('sign-in screen', () => {
     await render(<SignInScreen />);
     expect(screen.getByText('Müşteri')).toBeTruthy();
     expect(screen.getByText('Ekip / Yönetici')).toBeTruthy();
-    expect(screen.getByText('SMS kodu gönder')).toBeTruthy();
+    expect(screen.getByText('Giriş yap')).toBeTruthy();
     expect(screen.getByText(/rol ve müşteri eşleşmesi/)).toBeTruthy();
   });
 
@@ -20,7 +20,7 @@ describe('sign-in screen', () => {
 
   it('reports that authentication is unavailable without Firebase config', async () => {
     await render(<SignInScreen />);
-    await fireEvent.press(screen.getByText('SMS kodu gönder'));
+    await fireEvent.press(screen.getByText('Giriş yap'));
     expect(screen.getByText('Firebase mobil yapılandırması etkin değil.')).toBeTruthy();
   });
 });

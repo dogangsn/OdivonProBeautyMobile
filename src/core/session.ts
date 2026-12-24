@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { errorMessage, type BeautyApi } from './api';
+import { errorMessage, type BeautyApi, type CenterChoice } from './api';
 import { getAuthGateway, type AuthGateway, type AuthUser } from './auth';
 import { getBeautyApi } from './client';
 import { productRoleLabel, shellRoleFor, type BeautyRole } from './models';
@@ -18,14 +18,17 @@ export type SessionState = {
   customerId?: string;
   staffId?: string;
   error?: string;
-  /** Centre code typed on the customer sign-in form, linked right after phone verification. */
-  pendingCenterCode?: string;
+  /** Centres to pick from when the verified phone is registered at more than one. */
+  centerChoices?: CenterChoice[];
 };
 
 type SessionActions = {
   start(): () => void;
   acceptUser(user: AuthUser): Promise<void>;
-  setPendingCenterCode(code: string | undefined): void;
+  /** Customer sign-in by phone number alone (temporary, no SMS step). */
+  phoneSignIn(phone: string): Promise<void>;
+  chooseCenter(tenantId: string): Promise<void>;
+  cancelCenterChoice(): void;
   setError(error: string | undefined): void;
   signOut(): Promise<void>;
 };
@@ -35,63 +38,20 @@ const signedOut: SessionState = { status: 'signedOut' };
 type Deps = { api: () => BeautyApi; gateway: () => AuthGateway | null };
 
 export function createSessionStore(deps: Deps = { api: getBeautyApi, gateway: getAuthGateway }) {
-  return create<SessionState & SessionActions>()((set, get) => ({
-    status: deps.gateway() ? 'loading' : 'signedOut',
+  /** The phone number waiting on a centre choice. */
+  let choosingPhone: string | undefined;
 
-    start() {
-      const gateway = deps.gateway();
-      if (!gateway) {
-        set({ ...signedOut, error: undefined });
-        return () => undefined;
-      }
-      gateway.requestPushPermission().catch(() => undefined);
-      return gateway.onAuthStateChanged((user) => {
-        if (!user) {
-          set({ ...signedOut, error: get().error, pendingCenterCode: get().pendingCenterCode });
-          return;
-        }
-        // Errors are surfaced through `error`; the sign-in screen lets the user retry.
-        get()
-          .acceptUser(user)
-          .catch(() => undefined);
-      });
-    },
-
-    async acceptUser(user) {
-      const pendingCenterCode = get().pendingCenterCode;
-      set({ status: 'loading', error: undefined });
+  return create<SessionState & SessionActions>()((set, get) => {
+    /** Runs a sign-in step; on failure the Firebase session is dropped so the next attempt starts clean. */
+    /** `quiet` keeps the sign-in screen mounted (its button shows progress) instead of the splash. */
+    const guarded = async (step: () => Promise<void>, quiet = false) => {
+      set(quiet ? { error: undefined } : { status: 'loading', error: undefined });
       try {
-        const api = deps.api();
-        if (pendingCenterCode) {
-          await api.connectCustomer(pendingCenterCode);
-        }
-        // Refresh so tenant claims written by MainApi are part of the next token.
-        await user.getIdToken(true);
-        const profile = await api.session();
-        if (!profile.assigned || !profile.productRole) {
-          throw new Error(
-            'Hesabınız bir güzellik merkezi profiline bağlanmamış. Merkez yöneticinizden mobil erişim tanımlamasını isteyin.',
-          );
-        }
-        set({
-          status: 'signedIn',
-          role: shellRoleFor(profile.productRole),
-          productRole: profile.productRole,
-          displayName: profile.displayName || user.displayName || user.phoneNumber || user.email || undefined,
-          tenantId: profile.tenantId,
-          tenantName: profile.tenantName,
-          centerCode: profile.centerCode,
-          branchId: profile.branchId,
-          branchName: profile.branchName,
-          customerId: profile.customerId,
-          staffId: profile.staffId,
-          error: undefined,
-          pendingCenterCode: undefined,
-        });
+        await step();
       } catch (error) {
         const message = errorMessage(error);
-        set({ ...signedOut, error: message, pendingCenterCode: undefined });
-        // Drop the Firebase session too, so the next sign-in attempt starts clean.
+        choosingPhone = undefined;
+        set({ ...signedOut, error: message });
         await deps
           .gateway()
           ?.signOut()
@@ -99,21 +59,104 @@ export function createSessionStore(deps: Deps = { api: getBeautyApi, gateway: ge
         set({ error: message });
         throw error;
       }
-    },
+    };
 
-    setPendingCenterCode(code) {
-      set({ pendingCenterCode: code });
-    },
+    const finish = async (user: AuthUser) => {
+      // Refresh so tenant claims written by MainApi are part of the next token.
+      await user.getIdToken(true);
+      const profile = await deps.api().session();
+      if (!profile.assigned || !profile.productRole) {
+        throw new Error(
+          'Hesabınız bir güzellik merkezi profiline bağlanmamış. Merkez yöneticinizden mobil erişim tanımlamasını isteyin.',
+        );
+      }
+      choosingPhone = undefined;
+      set({
+        status: 'signedIn',
+        role: shellRoleFor(profile.productRole),
+        productRole: profile.productRole,
+        displayName: profile.displayName || user.displayName || user.phoneNumber || user.email || undefined,
+        tenantId: profile.tenantId,
+        tenantName: profile.tenantName,
+        centerCode: profile.centerCode,
+        branchId: profile.branchId,
+        branchName: profile.branchName,
+        customerId: profile.customerId,
+        staffId: profile.staffId,
+        error: undefined,
+        centerChoices: undefined,
+      });
+    };
 
-    setError(error) {
-      set({ error });
-    },
+    /** Asks MainApi for a custom token; Firebase then reports the user and `acceptUser` finishes. */
+    const loginByPhone = async (phone: string, tenantId?: string) => {
+      const gateway = deps.gateway();
+      if (!gateway) throw new Error('Firebase mobil yapılandırması etkin değil.');
+      const result = await deps.api().phoneLogin(phone, tenantId);
+      if (result.status === 'selectCenter') {
+        choosingPhone = phone;
+        set({ ...signedOut, centerChoices: result.centers });
+        return;
+      }
+      choosingPhone = undefined;
+      set({ centerChoices: undefined });
+      await gateway.signInWithCustomToken(result.customToken);
+    };
 
-    async signOut() {
-      await deps.gateway()?.signOut();
-      set({ ...signedOut, error: undefined, pendingCenterCode: undefined });
-    },
-  }));
+    return {
+      status: deps.gateway() ? 'loading' : 'signedOut',
+
+      start() {
+        const gateway = deps.gateway();
+        if (!gateway) {
+          set({ ...signedOut, error: undefined });
+          return () => undefined;
+        }
+        gateway.requestPushPermission().catch(() => undefined);
+        return gateway.onAuthStateChanged((user) => {
+          if (!user) {
+            set({ ...signedOut, error: get().error, centerChoices: get().centerChoices });
+            return;
+          }
+          // Errors are surfaced through `error`; the sign-in screen lets the user retry.
+          get()
+            .acceptUser(user)
+            .catch(() => undefined);
+        });
+      },
+
+      async acceptUser(user) {
+        set({ centerChoices: undefined });
+        await guarded(() => finish(user));
+      },
+
+      async phoneSignIn(phone) {
+        set({ centerChoices: undefined });
+        await guarded(() => loginByPhone(phone), true);
+      },
+
+      async chooseCenter(tenantId) {
+        const phone = choosingPhone;
+        if (!phone) return;
+        await guarded(() => loginByPhone(phone, tenantId), true);
+      },
+
+      cancelCenterChoice() {
+        choosingPhone = undefined;
+        set({ centerChoices: undefined, error: undefined });
+      },
+
+      setError(error) {
+        set({ error });
+      },
+
+      async signOut() {
+        await deps.gateway()?.signOut();
+        choosingPhone = undefined;
+        set({ ...signedOut, error: undefined, centerChoices: undefined });
+      },
+    };
+  });
 }
 
 export const useSession = createSessionStore();

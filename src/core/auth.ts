@@ -20,6 +20,8 @@ export interface AuthGateway {
   signInWithEmail(email: string, password: string): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
   startPhoneSignIn(phoneNumber: string): Promise<PhoneConfirmation>;
+  /** Signs in with a MainApi-issued custom token (phone-only customer sign-in). */
+  signInWithCustomToken(token: string): Promise<void>;
   signOut(): Promise<void>;
   requestPushPermission(): Promise<void>;
 }
@@ -59,6 +61,9 @@ function createFirebaseGateway(): AuthGateway {
           await confirmation.confirm(code);
         },
       };
+    },
+    signInWithCustomToken: async (token) => {
+      await authModule.signInWithCustomToken(auth, token);
     },
     signOut: () => authModule.signOut(auth),
     requestPushPermission: async () => {
