@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useColorScheme, type TextStyle } from 'react-native';
 
 /**
@@ -124,8 +125,20 @@ const tonesDark: Record<Tone, ToneColors> = {
   slate: { fg: '#CBD5E1', bg: 'rgba(51,65,85,0.5)', border: '#334155' },
 };
 
+/**
+ * Forces a color scheme for a subtree (e.g. the always-dark sign-in screen).
+ * `undefined` follows the system setting.
+ */
+export const SchemeOverride = createContext<'light' | 'dark' | undefined>(undefined);
+
+function useScheme(): 'light' | 'dark' {
+  const forced = useContext(SchemeOverride);
+  const system = useColorScheme();
+  return forced ?? (system === 'dark' ? 'dark' : 'light');
+}
+
 export function useTones(): Record<Tone, ToneColors> {
-  return useColorScheme() === 'dark' ? tonesDark : tonesLight;
+  return useScheme() === 'dark' ? tonesDark : tonesLight;
 }
 
 /** Appointment status → semantic tone, same mapping as the web calendar. */
@@ -144,7 +157,7 @@ export const statusTones: Record<string, Tone> = {
 };
 
 export function usePalette(): Palette {
-  return useColorScheme() === 'dark' ? dark : light;
+  return useScheme() === 'dark' ? dark : light;
 }
 
 /** Soft, wide card shadow; dark mode relies on the surface step instead. */

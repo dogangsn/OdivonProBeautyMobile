@@ -8,7 +8,7 @@ describe('sign-in screen', () => {
     expect(screen.getByText('Müşteri')).toBeTruthy();
     expect(screen.getByText('Ekip / Yönetici')).toBeTruthy();
     expect(screen.getByText('SMS kodu gönder')).toBeTruthy();
-    expect(screen.getByText(/Tenant, rol ve müşteri/)).toBeTruthy();
+    expect(screen.getByText(/rol ve müşteri eşleşmesi/)).toBeTruthy();
   });
 
   it('switches to the team form', async () => {
