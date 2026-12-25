@@ -8,13 +8,18 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { useSession } from '@/core/session';
 import { fonts, usePalette } from '@/theme';
+
+// Keep the static native splash up until the animated one is drawn over it.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const [queryClient] = useState(
@@ -33,6 +38,10 @@ export default function RootLayout() {
   });
   const ready = fontsLoaded || fontError !== null;
 
+  // The animated launch screen plays once, on cold start, until fonts and the session are ready.
+  const [splashDone, setSplashDone] = useState(false);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
+
   useEffect(() => start(), [start]);
 
   // Drop cached business data when the user signs out (health and finance data stay in memory only).
@@ -43,7 +52,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="auto" />
+        <StatusBar style={splashDone ? 'auto' : 'light'} />
         {status === 'loading' || !ready ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.background }}>
             <ActivityIndicator color={palette.primary} />
@@ -70,6 +79,7 @@ export default function RootLayout() {
             </Stack.Protected>
           </Stack>
         )}
+        {splashDone ? null : <AnimatedSplash ready={ready && status !== 'loading'} onFinish={finishSplash} />}
       </QueryClientProvider>
     </SafeAreaProvider>
   );
