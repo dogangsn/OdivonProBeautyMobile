@@ -20,6 +20,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { Icon, type IconName } from '@/components/Icon';
 import { Button, IconButton, InlineError, TextField } from '@/components/ui';
 import { authErrorMessage, getAuthGateway, type PhoneConfirmation } from '@/core/auth';
+import { requestPasswordReset } from '@/core/password-reset';
 import { useSession } from '@/core/session';
 import { fonts, usePalette } from '@/theme';
 
@@ -113,15 +114,13 @@ export default function SignInScreen() {
   };
 
   const resetPassword = () => {
-    const gateway = gatewayOrError();
-    if (!gateway) return;
     if (!email.trim()) {
       showError('Önce e-posta adresinizi yazın.');
       return;
     }
     void run(async () => {
-      await gateway.sendPasswordReset(email.trim());
-      Alert.alert('Şifre yenileme', 'Şifre yenileme bağlantısı gönderildi.');
+      await requestPasswordReset(email);
+      Alert.alert('Şifre yenileme', 'Bu adrese ait bir hesap varsa şifre yenileme bağlantısını gönderdik.');
     });
   };
 

@@ -18,7 +18,6 @@ export interface AuthGateway {
   currentUser(): AuthUser | null;
   onAuthStateChanged(listener: (user: AuthUser | null) => void): () => void;
   signInWithEmail(email: string, password: string): Promise<void>;
-  sendPasswordReset(email: string): Promise<void>;
   startPhoneSignIn(phoneNumber: string): Promise<PhoneConfirmation>;
   signOut(): Promise<void>;
   requestPushPermission(): Promise<void>;
@@ -51,7 +50,6 @@ function createFirebaseGateway(): AuthGateway {
     signInWithEmail: async (email, password) => {
       await authModule.signInWithEmailAndPassword(auth, email, password);
     },
-    sendPasswordReset: (email) => authModule.sendPasswordResetEmail(auth, email),
     startPhoneSignIn: async (phoneNumber) => {
       const confirmation = await authModule.signInWithPhoneNumber(auth, phoneNumber);
       return {
